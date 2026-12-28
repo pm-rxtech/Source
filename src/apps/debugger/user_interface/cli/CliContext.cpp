@@ -7,12 +7,17 @@
 
 #include "CliContext.h"
 
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+
 #include <AutoDeleter.h>
 #include <AutoLocker.h>
 
 #include "Function.h"
 #include "FunctionInstance.h"
 #include "StackTrace.h"
+#include "TeamAnalyzer.h"
 #include "UserInterface.h"
 #include "Value.h"
 #include "ValueNodeManager.h"
@@ -110,6 +115,7 @@ CliContext::CliContext()
 	fCurrentStackTrace(NULL),
 	fCurrentStackFrameIndex(-1),
 	fCurrentBlock(NULL),
+	fAnalyzer(NULL),
 	fExpressionInfo(NULL),
 	fExpressionResult(B_OK),
 	fExpressionValue(NULL)
@@ -190,6 +196,9 @@ CliContext::Cleanup()
 		history_end(fHistory);
 		fHistory = NULL;
 	}
+
+	delete fAnalyzer;
+	fAnalyzer = NULL;
 
 	if (fTeam != NULL) {
 		fTeam->RemoveListener(this);
@@ -358,6 +367,31 @@ CliContext::LoadSourceCode(FunctionInstance* functionInstance)
 		teamLocker.Unlock();
 		snooze(kSourceCodeLoadingCheckInterval);
 	}
+}
+
+
+TeamAnalyzer*
+CliContext::GetAnalyzer()
+{
+	if (fAnalyzer == NULL)
+		fAnalyzer = new TeamAnalyzer(fTeam);
+	return fAnalyzer;
+}
+
+
+bool
+CliContext::ParseAddress(const char* string, target_addr_t& _address)
+{
+	if (isdigit(string[0])) {
+		char* end;
+		_address = strtoull(string, &end, 0);
+		if (*end == '\0')
+			return true;
+	} else if (GetAnalyzer()->FindFunction(string, _address))
+		return true;
+
+	printf("Error: \"%s\" is neither a function nor an address.\n", string);
+	return false;
 }
 
 

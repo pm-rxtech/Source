@@ -1,0 +1,21 @@
+SubDir HAIKU_TOP src add-ons debugger decompilers ghidra ;
+
+UsePrivateHeaders [ FDirName debugger decompiler ] ;
+
+UseBuildFeatureHeaders zlib ;
+
+SubDirHdrs [ FDirName $(HAIKU_TOP) src libs ghidra_decompiler ] ;
+
+LINKFLAGS += -Wl,--exclude-libs,ALL ;
+
+Includes [ FGristFiles GhidraDecompiler.cpp ]
+	: [ BuildFeatureAttribute zlib : headers ] ;
+
+Addon <debugger>ghidra :
+	GhidraDecompiler.cpp
+	:
+	libghidra_decompiler.a
+	[ TargetLibstdc++ ]
+	be
+	[ BuildFeatureAttribute zlib : library ]
+;

@@ -7,6 +7,7 @@ UsePrivateHeaders [ FDirName debugger arch ] ;
 UsePrivateHeaders [ FDirName debugger controllers ] ;
 UsePrivateHeaders [ FDirName debugger debug_info ] ;
 UsePrivateHeaders [ FDirName debugger debug_managers ] ;
+UsePrivateHeaders [ FDirName debugger decompiler ] ;
 UsePrivateHeaders [ FDirName debugger elf ] ;
 UsePrivateHeaders [ FDirName debugger files ] ;
 UsePrivateHeaders [ FDirName debugger ids ] ;
@@ -25,13 +26,17 @@ UsePrivateHeaders [ FDirName debugger value value_formatters ] ;
 UsePrivateHeaders [ FDirName debugger value value_nodes ] ;
 UsePrivateHeaders [ FDirName debugger value values ] ;
 
+SubDirHdrs [ FDirName $(HAIKU_TOP) src kits debugger demangler ] ;
+
 UsePrivateHeaders app interface shared system ;
 UsePrivateSystemHeaders ;
 
 UseBuildFeatureHeaders libedit ;
+UseBuildFeatureHeaders zlib ;
 
 LINKFLAGS += -Wl,--exclude-libs,ALL ;
 
+SEARCH_SOURCE += [ FDirName $(SUBDIR) analysis ] ;
 SEARCH_SOURCE += [ FDirName $(SUBDIR) settings ] ;
 SEARCH_SOURCE += [ FDirName $(SUBDIR) user_interface cli ] ;
 SEARCH_SOURCE += [ FDirName $(SUBDIR) user_interface cli commands ] ;
@@ -61,6 +66,12 @@ SubDirHdrs [ FDirName $(debugAnalyzerSources) gui ] ;
 local sources =
 	Debugger.cpp
 
+	# analysis
+	Decompiler.cpp
+	DecompilerAddOns.cpp
+	ElfImage.cpp
+	TeamAnalyzer.cpp
+
 	# settings
 	DebuggerSettingsManager.cpp
 
@@ -73,17 +84,20 @@ local sources =
 	CliCommand.cpp
 	CliContinueCommand.cpp
 	CliDebugReportCommand.cpp
+	CliDecompileCommand.cpp
 	CliDisassembleCommand.cpp
 	CliDumpMemoryCommand.cpp
 	CliDumpStringCommand.cpp
 	CliListCommand.cpp
 	CliPrintVariableCommand.cpp
 	CliQuitCommand.cpp
+	CliReferencesCommand.cpp
 	CliRegistersCommand.cpp
 	CliStackFrameCommand.cpp
 	CliStackTraceCommand.cpp
 	CliStepCommand.cpp
 	CliStopCommand.cpp
+	CliStringsCommand.cpp
 	CliThreadCommand.cpp
 	CliThreadsCommand.cpp
 	CliVariablesCommand.cpp
@@ -189,6 +203,7 @@ local sources =
 Includes [ FGristFiles $(sources) ] :
 	[ BuildFeatureAttribute ncurses : headers ]
 	[ BuildFeatureAttribute libedit : headers ]
+	[ BuildFeatureAttribute zlib : headers ]
 ;
 
 Application Debugger :
@@ -204,6 +219,7 @@ Application Debugger :
 
 	[ BuildFeatureAttribute ncurses : library ]
 	[ BuildFeatureAttribute libedit : library ]
+	[ BuildFeatureAttribute zlib : library ]
 
 	: Debugger.rdef ToolBarIcons.rdef
 ;

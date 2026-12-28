@@ -32,6 +32,9 @@ if $(HAIKU_IS_BOOTSTRAP) != 1
 		netfs
 		userland_fs
 		] ;
+	if $(HAIKU_PACKAGING_ARCH) in arm64 x86_64 {
+		packages += debugger_decompiler ;
+	}
 	if $(HAIKU_INCLUDE_SOURCES) = 1 {
 		packages += haiku_source ;
 	}

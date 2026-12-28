@@ -1,0 +1,26 @@
+name			debugger_decompiler
+version			%HAIKU_VERSION%
+architecture	%HAIKU_PACKAGING_ARCH%
+summary			"Decompiler add-on for Debugger"
+
+description		"Lets Debugger show functions as C, and find the strings and references of a program. It uses the decompiler of Ghidra."
+
+packager		"The Haiku build system"
+vendor			"Haiku Project"
+
+copyrights {
+	"2026 The RenkuOS authors"
+	"National Security Agency"
+}
+licenses {
+	"MIT"
+	"Apache v2"
+}
+
+provides {
+	debugger_decompiler = %HAIKU_VERSION%
+}
+
+requires {
+	haiku == %HAIKU_VERSION% base
+}

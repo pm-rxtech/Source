@@ -20,17 +20,20 @@
 #include "CliBreakpointCommand.h"
 #include "CliContinueCommand.h"
 #include "CliDebugReportCommand.h"
+#include "CliDecompileCommand.h"
 #include "CliDisassembleCommand.h"
 #include "CliDumpMemoryCommand.h"
 #include "CliDumpStringCommand.h"
 #include "CliListCommand.h"
 #include "CliPrintVariableCommand.h"
 #include "CliQuitCommand.h"
+#include "CliReferencesCommand.h"
 #include "CliRegistersCommand.h"
 #include "CliStackFrameCommand.h"
 #include "CliStackTraceCommand.h"
 #include "CliStepCommand.h"
 #include "CliStopCommand.h"
+#include "CliStringsCommand.h"
 #include "CliThreadCommand.h"
 #include "CliThreadsCommand.h"
 #include "CliVariablesCommand.h"
@@ -317,6 +320,8 @@ CommandLineUserInterface::_RegisterCommands()
 			CliDumpMemoryCommand(4, "word", 4))
 		&& _RegisterCommand("dl", new(std::nothrow)
 			CliDumpMemoryCommand(8, "long", 2))
+		&& _RegisterCommand("decompile",
+			new(std::nothrow) CliDecompileCommand)
 		&& _RegisterCommand("delete",
 			new(std::nothrow) CliBreakpointCommand(true))
 		&& _RegisterCommand("disassemble",
@@ -333,6 +338,8 @@ CommandLineUserInterface::_RegisterCommands()
 			"function."))
 		&& _RegisterCommand("print", new(std::nothrow) CliPrintVariableCommand)
 		&& _RegisterCommand("quit", new(std::nothrow) CliQuitCommand)
+		&& _RegisterCommand("references",
+			new(std::nothrow) CliReferencesCommand)
 		&& _RegisterCommand("registers", new(std::nothrow) CliRegistersCommand)
 		&& _RegisterCommand("save-report",
 			new(std::nothrow) CliDebugReportCommand)
@@ -340,6 +347,7 @@ CommandLineUserInterface::_RegisterCommands()
 			MSG_THREAD_STEP_INTO, "step to the next statement",
 			"%s\nContinues the current thread to the next statement, also "
 			"into calls."))
+		&& _RegisterCommand("strings", new(std::nothrow) CliStringsCommand)
 		&& _RegisterCommand("stop", new(std::nothrow) CliStopCommand)
 		&& _RegisterCommand("string", new(std::nothrow)
 			CliDumpStringCommand())

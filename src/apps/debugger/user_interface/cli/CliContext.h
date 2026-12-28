@@ -24,6 +24,7 @@ class FunctionInstance;
 class SourceLanguage;
 class StackFrame;
 class StackTrace;
+class TeamAnalyzer;
 class Team;
 class TeamMemoryBlock;
 class UserInterfaceListener;
@@ -87,6 +88,12 @@ public:
 									SourceLanguage* language, target_addr_t& address);
 
 			void				LoadSourceCode(FunctionInstance* function);
+
+			TeamAnalyzer*		GetAnalyzer();
+			bool				ParseAddress(const char* string,
+									target_addr_t& _address);
+									// a function or an address; prints an
+									// error, if it's neither
 
 			status_t			GetMemoryBlock(target_addr_t address,
 									TeamMemoryBlock*& block);
@@ -155,6 +162,7 @@ private:
 			int32				fCurrentStackFrameIndex;
 			TeamMemoryBlock*	fCurrentBlock;
 
+			TeamAnalyzer*		fAnalyzer;
 			ExpressionInfo*		fExpressionInfo;
 			status_t			fExpressionResult;
 			ExpressionResult*	fExpressionValue;

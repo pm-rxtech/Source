@@ -1,0 +1,16 @@
+# the decompiler of Ghidra as an add-on for Debugger
+if $(HAIKU_DEBUGGER_PROCESSOR_FILES) {
+	local decompilerPackage = debugger_decompiler.hpkg ;
+	HaikuPackage $(decompilerPackage) ;
+
+	AddFilesToPackage add-ons Debugger decompilers : <debugger>ghidra ;
+	AddFilesToPackage data Debugger processors
+		: $(HAIKU_DEBUGGER_PROCESSOR_FILES) ;
+
+	local notice = <ghidra_decompiler>NOTICE ;
+	SEARCH on $(notice)
+		= [ FDirName $(HAIKU_TOP) src libs ghidra_decompiler ] ;
+	AddFilesToPackage documentation packages debugger_decompiler : $(notice) ;
+
+	BuildHaikuPackage $(decompilerPackage) : debugger_decompiler ;
+}
