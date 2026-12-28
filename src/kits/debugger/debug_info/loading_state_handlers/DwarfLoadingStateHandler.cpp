@@ -27,9 +27,9 @@ using BPackageKit::BManager::BPrivate::BPackageManager;
 
 
 enum {
-	USER_CHOICE_INSTALL_PACKAGE = 0,
-	USER_CHOICE_LOCATE_FILE ,
-	USER_CHOICE_SKIP
+	USER_CHOICE_SKIP = 0,
+	USER_CHOICE_LOCATE_FILE,
+	USER_CHOICE_INSTALL_PACKAGE
 };
 
 
@@ -82,6 +82,16 @@ DwarfLoadingStateHandler::HandleState(
 		requiredPackage = BString();
 	}
 
+	// Don't ask for what the user can't be expected to have: the file of a
+	// package's image, if there's no package with it. Also, one package has the
+	// files of many images, so ask for it only once.
+	bool isFromPackage = fileState.externalInfoFileName.FindFirst('(') >= 0;
+	if (requiredPackage.IsEmpty() ? isFromPackage
+			: fSkippedPackages.HasString(requiredPackage)) {
+		fileState.state = DWARF_FILE_LOADING_STATE_USER_INPUT_PROVIDED;
+		return;
+	}
+
 	// loop so that the user has a chance to retry or locate the file manually
 	// in case package installation fails, e.g. due to transient download
 	// issues.
@@ -94,11 +104,7 @@ DwarfLoadingStateHandler::HandleState(
 				"manually?", fileState.externalInfoFileName.String(),
 				fileState.dwarfFile->Name());
 			choice = interface->SynchronouslyAskUser("Debug info missing",
-				message.String(), "Locate", "Skip", NULL);
-			if (choice == 0)
-				choice = USER_CHOICE_LOCATE_FILE;
-			else if (choice == 1)
-				choice = USER_CHOICE_SKIP;
+				message.String(), "Skip", "Locate", NULL);
 		} else {
 			message.SetToFormat("The debug information file '%s' for "
 				"image '%s' is missing, but can be found in the package "
@@ -106,7 +112,7 @@ DwarfLoadingStateHandler::HandleState(
 				"manually?", fileState.externalInfoFileName.String(),
 				fileState.dwarfFile->Name(), requiredPackage.String());
 			choice = interface->SynchronouslyAskUser("Debug info missing",
-				message.String(), "Install", "Locate", "Skip");
+				message.String(), "Skip", "Locate", "Install");
 		}
 
 		if (choice == USER_CHOICE_INSTALL_PACKAGE) {
@@ -139,8 +145,11 @@ DwarfLoadingStateHandler::HandleState(
 			if (path.InitCheck() == B_OK)
 				fileState.locatedExternalInfoPath = path.Path();
 			break;
-		} else
+		} else {
+			if (!requiredPackage.IsEmpty())
+				fSkippedPackages.Add(requiredPackage);
 			break;
+		}
 	}
 
 	fileState.state = DWARF_FILE_LOADING_STATE_USER_INPUT_PROVIDED;

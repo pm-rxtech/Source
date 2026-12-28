@@ -7,6 +7,8 @@
 
 #include "GraphicalUserInterface.h"
 
+#include <string.h>
+
 #include <Alert.h>
 #include <AutoDeleter.h>
 #include <Autolock.h>
@@ -294,7 +296,8 @@ GraphicalUserInterface::SynchronouslyAskUser(const char* title,
 	bool dontAskAgain = false;
 	int result = alert->Go(dontAskAgain);
 
-	if (dontAskAgain) {
+	// Always canceling would make it impossible to do what was asked about.
+	if (dontAskAgain && (result != 0 || strcmp(choice1, "Cancel") != 0)) {
 		DefaultAction* defaultAction = new DefaultAction;
 		defaultAction->fKey = key;
 		defaultAction->fDecision = result;

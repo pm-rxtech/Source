@@ -1383,15 +1383,15 @@ TeamDebugger::UserInterfaceQuitRequested(QuitOption quitOption)
 		resumeLabel << name;
 
 		int32 choice = fUserInterface->SynchronouslyAskUser("Quit Debugger",
-			message, killLabel, "Cancel", resumeLabel);
+			message, "Cancel", killLabel, resumeLabel);
 
 		switch (choice) {
 			case 0:
-				fKillTeamOnQuit = true;
-				break;
-			case 1:
 			case -1:
 				return false;
+			case 1:
+				fKillTeamOnQuit = true;
+				break;
 			case 2:
 				// Detach from the team and resume and stopped threads.
 				break;

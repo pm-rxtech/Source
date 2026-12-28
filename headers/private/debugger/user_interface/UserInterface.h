@@ -87,7 +87,9 @@ public:
 									const char* choice2, const char* choice3)
 									= 0;
 									// returns -1, if not implemented or user
-									// cannot be asked
+									// cannot be asked. The first choice is the
+									// default, also when the question is
+									// closed, so it shouldn't change anything.
 
 	virtual	status_t			SynchronouslyAskUserForFile(entry_ref* _ref)
 									= 0;

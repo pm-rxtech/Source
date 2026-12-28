@@ -6,15 +6,14 @@
 #define DWARF_LOADING_STATE_HANDLER
 
 
+#include <StringList.h>
+
 #include "ImageDebugLoadingStateHandler.h"
 
 
 namespace BPackageKit {
 	class BPackageVersion;
 }
-
-
-class BString;
 
 
 class DwarfLoadingStateHandler : public ImageDebugLoadingStateHandler {
@@ -38,6 +37,9 @@ private:
 									BString& _resolvableName,
 									BPackageKit::BPackageVersion&
 										_resolvableVersion);
+
+private:
+			BStringList			fSkippedPackages;
 };
 
 
