@@ -679,6 +679,7 @@ Table::TableRowsChanged(TableModel* model, int32 rowIndex, int32 count)
 void
 Table::TableModelReset(TableModel* model)
 {
+	fRows.MakeEmpty();
 	Clear();
 	TableRowsAdded(model, 0, model->CountRows());
 }
