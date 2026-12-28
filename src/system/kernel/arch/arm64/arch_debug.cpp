@@ -377,7 +377,17 @@ arch_get_stack_trace(addr_t* returnAddresses, int32 maxCount,
 void*
 arch_debug_get_interrupt_pc(bool* _isSyscall)
 {
-	return NULL;
+	Thread* thread = debug_get_debugged_thread();
+	if (thread == NULL || thread->arch_info.iframes.index <= 0)
+		return NULL;
+
+	const iframe_stack& iframes = thread->arch_info.iframes;
+	const iframe* frame = iframes.frames[iframes.index - 1];
+
+	if (_isSyscall != NULL)
+		*_isSyscall = ESR_ELx_EXCEPTION(frame->esr) == EXCP_SVC64;
+
+	return (void*)(addr_t)frame->elr;
 }
 
 
