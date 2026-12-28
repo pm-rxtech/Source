@@ -41,6 +41,7 @@ SEARCH_SOURCE += [ FDirName $(SUBDIR) settings ] ;
 SEARCH_SOURCE += [ FDirName $(SUBDIR) user_interface cli ] ;
 SEARCH_SOURCE += [ FDirName $(SUBDIR) user_interface cli commands ] ;
 SEARCH_SOURCE += [ FDirName $(SUBDIR) user_interface gui ] ;
+SEARCH_SOURCE += [ FDirName $(SUBDIR) user_interface gui analysis_window ] ;
 SEARCH_SOURCE += [ FDirName $(SUBDIR) user_interface gui connection_config ] ;
 SEARCH_SOURCE += [ FDirName $(SUBDIR) user_interface gui connection_config
 	config_handlers ] ;
@@ -105,6 +106,10 @@ local sources =
 
 	# user_interface/gui
 	GraphicalUserInterface.cpp
+
+	# user_interface/gui/analysis_window
+	AnalysisWindow.cpp
+	DecompiledCodeView.cpp
 
 	# user_interface/gui/connection_config
 	ConnectionConfigHandler.cpp

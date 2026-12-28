@@ -41,6 +41,7 @@ class BreakpointEditWindow;
 class ExpressionEvaluationWindow;
 class ExpressionPromptWindow;
 class Image;
+class AnalysisWindow;
 class InspectorWindow;
 class RegistersView;
 class SourceCode;
@@ -196,8 +197,8 @@ private:
 			void				_UpdateStatus();
 			void				_SetActionEnabled(uint32 what,
 									bool enabled);
-			bool				_HandleKey(int32 key,
-									uint32 modifiers);
+			bool				_HandleKey(int32 key, uint32 modifiers,
+									target_addr_t address);
 			bool				_FindAddress(const BMessage* message,
 									target_addr_t& _address);
 			void				_ToggleBreakpoint(target_addr_t address,
@@ -205,6 +206,9 @@ private:
 			void				_RunTo(target_addr_t address);
 			void				_UpdateSourcePathState();
 			void				_ScrollToActiveFunction();
+			void				_UpdateAnalysisWindow();
+			void				_PlaceAnalysisWindow();
+			void				_ShowAddress(target_addr_t address);
 
 			void				_HandleThreadStateChanged(thread_id threadID);
 			void				_HandleCpuStateChanged(thread_id threadID);
@@ -268,6 +272,9 @@ private:
 			BSplitView*			fConsoleSplitView;
 			TeamSettingsWindow*	fTeamSettingsWindow;
 			BreakpointEditWindow* fBreakpointEditWindow;
+			AnalysisWindow*		fAnalysisWindow;
+			bool				fAnalysisWindowFollows;
+			target_addr_t		fAddressToShow;
 			InspectorWindow*	fInspectorWindow;
 			ExpressionEvaluationWindow* fExpressionEvalWindow;
 			ExpressionPromptWindow* fExpressionPromptWindow;

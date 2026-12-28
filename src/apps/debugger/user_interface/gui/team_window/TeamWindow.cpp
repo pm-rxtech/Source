@@ -52,6 +52,7 @@
 #include "Image.h"
 #include "ImageDebugInfo.h"
 #include "KeyMenuItem.h"
+#include "AnalysisWindow.h"
 #include "InspectorWindow.h"
 #include "LocatableFile.h"
 #include "MessageCodes.h"
@@ -243,6 +244,9 @@ TeamWindow::TeamWindow(::Team* team, UserInterfaceListener* listener)
 	fConsoleSplitView(NULL),
 	fTeamSettingsWindow(NULL),
 	fBreakpointEditWindow(NULL),
+	fAnalysisWindow(NULL),
+	fAnalysisWindowFollows(true),
+	fAddressToShow(0),
 	fInspectorWindow(NULL),
 	fExpressionEvalWindow(NULL),
 	fExpressionPromptWindow(NULL),
@@ -264,6 +268,10 @@ TeamWindow::~TeamWindow()
 		fStackTraceView->UnsetListener();
 	if (fSourceView != NULL)
 		fSourceView->UnsetListener();
+	if (fAnalysisWindow != NULL) {
+		if (fAnalysisWindow->Lock())
+			fAnalysisWindow->Quit();
+	}
 	if (fInspectorWindow != NULL) {
 		if (fInspectorWindow->Lock())
 			fInspectorWindow->Quit();
@@ -332,7 +340,7 @@ TeamWindow::DispatchMessage(BMessage* message, BHandler* handler)
 			int32 modifiers;
 			if (message->FindInt32("key", &key) == B_OK
 				&& message->FindInt32("modifiers", &modifiers) == B_OK
-				&& _HandleKey(key, modifiers)) {
+				&& _HandleKey(key, modifiers, 0)) {
 				return;
 			}
 			break;
@@ -443,6 +451,36 @@ TeamWindow::MessageReceived(BMessage* message)
 
 			alert->SetFlags(alert->Flags() | B_CLOSE_ON_ESCAPE);
 			alert->Go();
+			break;
+		}
+		case MSG_SHOW_ANALYSIS_WINDOW:
+		{
+			if (fAnalysisWindow != NULL) {
+				AutoLocker<BWindow> lock(fAnalysisWindow);
+				if (lock.IsLocked())
+					fAnalysisWindow->Activate(true);
+			} else {
+				try {
+					fAnalysisWindow = AnalysisWindow::Create(fTeam, this);
+					_PlaceAnalysisWindow();
+					fAnalysisWindow->Show();
+				} catch (...) {
+					// TODO: notify user
+				}
+			}
+			_UpdateAnalysisWindow();
+			break;
+		}
+		case MSG_ANALYSIS_WINDOW_CLOSED:
+		{
+			fAnalysisWindow = NULL;
+			break;
+		}
+		case MSG_SHOW_ADDRESS:
+		{
+			target_addr_t address;
+			if (message->FindUInt64("address", &address) == B_OK)
+				_ShowAddress(address);
 			break;
 		}
 		case MSG_SHOW_INSPECTOR_WINDOW:
@@ -638,6 +676,12 @@ TeamWindow::MessageReceived(BMessage* message)
 			fActiveSourceWorker = -1;
 			break;
 		}
+		case MSG_DEBUG_KEY_PRESSED:
+			_HandleKey(message->GetInt32("key", 0),
+				message->GetInt32("modifiers", 0),
+				message->GetUInt64("address", 0));
+			break;
+
 		case MSG_TOGGLE_BREAKPOINT:
 		case MSG_SWITCH_BREAKPOINT_STATE:
 		{
@@ -1264,6 +1308,8 @@ TeamWindow::_Init()
 	ToolBarUtils::AddAction(fToolBar, MSG_TEAM_RESTART_REQUESTED, this,
 		"restart", "Restart the team");
 	fToolBar->AddSeparator();
+	ToolBarUtils::AddAction(fToolBar, MSG_SHOW_ANALYSIS_WINDOW, this,
+		"decompile", "Decompile");
 	ToolBarUtils::AddAction(fToolBar, MSG_SHOW_INSPECTOR_WINDOW, this,
 		"memory", "Inspect memory");
 	ToolBarUtils::AddAction(fToolBar, MSG_SHOW_EXPRESSION_WINDOW, this,
@@ -1342,6 +1388,10 @@ TeamWindow::_Init()
 	item->SetTarget(this);
 	item = new BMenuItem("Inspect memory",
 		new BMessage(MSG_SHOW_INSPECTOR_WINDOW), 'I');
+	menu->AddItem(item);
+	item->SetTarget(this);
+	item = new BMenuItem("Decompile",
+		new BMessage(MSG_SHOW_ANALYSIS_WINDOW), 'D');
 	menu->AddItem(item);
 	item->SetTarget(this);
 	item = new BMenuItem("Evaluate expression",
@@ -1587,6 +1637,7 @@ TeamWindow::_SetActiveStackFrame(StackFrame* frame)
 	else
 		fVariablesView->SetStackFrame(NULL, NULL);
 	fSourceView->SetStackFrame(fActiveStackFrame);
+	_UpdateAnalysisWindow();
 }
 
 
@@ -1634,6 +1685,8 @@ TeamWindow::_SetActiveFunction(FunctionInstance* functionInstance,
 	if (functionInstance == fActiveFunction)
 		return;
 
+	fAddressToShow = 0;
+
 	AutoLocker< ::Team> locker(fTeam);
 
 	if (fActiveFunction != NULL) {
@@ -1679,6 +1732,7 @@ TeamWindow::_SetActiveFunction(FunctionInstance* functionInstance,
 	_SetActiveSourceCode(sourceCode);
 
 	fImageFunctionsView->SetFunction(fActiveFunction);
+	_UpdateAnalysisWindow();
 
 	locker.Lock();
 
@@ -1838,8 +1892,11 @@ TeamWindow::_SetActionEnabled(uint32 what, bool enabled)
 }
 
 
+/*!	Handles the function keys, also for the decompiler's window, which passes
+	the address of its cursor. Otherwise that of the source code's is used.
+*/
 bool
-TeamWindow::_HandleKey(int32 key, uint32 modifiers)
+TeamWindow::_HandleKey(int32 key, uint32 modifiers, target_addr_t address)
 {
 	if ((modifiers & (B_COMMAND_KEY | B_CONTROL_KEY | B_OPTION_KEY)) != 0)
 		return false;
@@ -1872,7 +1929,10 @@ TeamWindow::_HandleKey(int32 key, uint32 modifiers)
 			return false;
 	}
 
-	PostMessage(what);
+	BMessage message(what);
+	if (address != 0)
+		message.AddUInt64("address", address);
+	PostMessage(&message);
 	return true;
 }
 
@@ -1969,6 +2029,14 @@ TeamWindow::_UpdateSourcePathState()
 void
 TeamWindow::_ScrollToActiveFunction()
 {
+	if (fAddressToShow != 0) {
+		if (fActiveSourceCode != NULL) {
+			fSourceView->ScrollToAddress(fAddressToShow);
+			fAddressToShow = 0;
+		}
+		return;
+	}
+
 	// Scroll to the active function, if it has been selected manually.
 	if (fActiveFunction == NULL || fActiveSourceCode == NULL)
 		return;
@@ -2001,6 +2069,85 @@ TeamWindow::_ScrollToActiveFunction()
 		case ACTIVE_SOURCE_STACK_FRAME:
 			break;
 	}
+}
+
+
+/*!	Lets the decompiler follow the selected function, and the active stack frame
+	in it.
+*/
+void
+TeamWindow::_UpdateAnalysisWindow()
+{
+	if (fAnalysisWindow == NULL || !fAnalysisWindowFollows)
+		return;
+
+	if (fActiveFunction == NULL) {
+		// It keeps what it shows, or shows the application's strings.
+		fAnalysisWindow->ShowAddress(0, false);
+		return;
+	}
+
+	if (fActiveStackFrame != NULL
+		&& fActiveStackFrame->Function() == fActiveFunction) {
+		fAnalysisWindow->ShowAddress(fActiveStackFrame->InstructionPointer(),
+			true);
+	} else
+		fAnalysisWindow->ShowAddress(fActiveFunction->Address(), false);
+}
+
+
+/*!	Puts the decompiler's window next to this one if there is room, on the side
+	that has more of it.
+*/
+void
+TeamWindow::_PlaceAnalysisWindow()
+{
+	const float kSpacing = 12;
+	const float kMinWidth = 500;
+
+	BRect screen = BScreen(this).Frame();
+	BRect frame = DecoratorFrame();
+	BSize size = fAnalysisWindow->Size();
+	float left = frame.left - screen.left - 2 * kSpacing;
+	float right = screen.right - frame.right - 2 * kSpacing;
+	float room = std::max(left, right);
+
+	if (room >= kMinWidth) {
+		size.width = std::min(size.width, room);
+		fAnalysisWindow->ResizeTo(size.width, size.height);
+		fAnalysisWindow->MoveTo(right >= left ? frame.right + kSpacing
+			: frame.left - kSpacing - size.width, Frame().top);
+	} else
+		fAnalysisWindow->MoveTo(Frame().LeftTop() + BPoint(40, 40));
+
+	fAnalysisWindow->MoveOnScreen(B_MOVE_IF_PARTIALLY_OFFSCREEN);
+}
+
+
+/*!	Selects the function at the address, and scrolls to the address. The
+	decompiler has asked for it, so it already shows it.
+*/
+void
+TeamWindow::_ShowAddress(target_addr_t address)
+{
+	AutoLocker< ::Team> locker(fTeam);
+	Image* image = fTeam->ImageByAddress(address);
+	ImageDebugInfo* info = image != NULL ? image->GetImageDebugInfo() : NULL;
+	FunctionInstance* function = info != NULL
+		? info->FunctionAtAddress(address) : NULL;
+	BReference<FunctionInstance> functionReference(function);
+	locker.Unlock();
+	if (function == NULL)
+		return;
+
+	fActiveSourceObject = ACTIVE_SOURCE_FUNCTION;
+	fAnalysisWindowFollows = false;
+	_SetActiveFunction(function, false);
+	fAnalysisWindowFollows = true;
+
+	// The source code may only be loaded later.
+	fAddressToShow = address;
+	_ScrollToActiveFunction();
 }
 
 
@@ -2041,8 +2188,10 @@ TeamWindow::_HandleThreadStateChanged(thread_id threadID)
 		// if we hit a breakpoint or exception, raise the window to the
 		// foreground, since if this occurs while e.g. debugging a GUI
 		// app, it might not be immediately obvious that such an event
-		// occurred as the app may simply appear to hang.
-		Activate();
+		// occurred as the app may simply appear to hang. Don't take the focus
+		// from the decompiler, which can be used to step as well.
+		if (fAnalysisWindow == NULL || !fAnalysisWindow->IsActive())
+			Activate();
 	}
 
 	_UpdateRunButtons();
@@ -2151,6 +2300,8 @@ TeamWindow::_HandleUserBreakpointChanged(UserBreakpoint* breakpoint)
 {
 	fSourceView->UserBreakpointChanged(breakpoint);
 	fBreakpointsView->UserBreakpointChanged(breakpoint);
+	if (fAnalysisWindow != NULL)
+		fAnalysisWindow->PostMessage(MSG_USER_BREAKPOINT_CHANGED);
 }
 
 
