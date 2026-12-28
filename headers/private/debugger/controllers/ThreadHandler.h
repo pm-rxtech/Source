@@ -46,6 +46,8 @@ public:
 
 			thread_id			ThreadID() const	{ return fThread->ID(); }
 			::Thread*			GetThread() const	{ return fThread; }
+			bool				IsSingleStepping() const
+									{ return fSingleStepping; }
 
 			status_t			SetBreakpointAndRun(target_addr_t address);
 									// team lock held

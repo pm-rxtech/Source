@@ -405,6 +405,27 @@ ThreadHandler::HandleThreadAction(uint32 action, target_addr_t address)
 		return;
 	}
 
+	// The same goes for code that belongs to no known function, like the syscall
+	// stubs of architectures that don't have syscall frames: Stop the thread
+	// when it returns to a function.
+	if (frame->Function() == NULL) {
+		StackFrame* caller = NULL;
+		for (int32 i = 1; i < stackTrace->CountFrames(); i++) {
+			if (stackTrace->FrameAt(i)->Function() != NULL) {
+				caller = stackTrace->FrameAt(i);
+				break;
+			}
+		}
+
+		if (caller != NULL && _InstallTemporaryBreakpoint(
+				caller->GetCpuState()->InstructionPointer()) == B_OK) {
+			fPreviousFrameAddress = 0;
+			fStepMode = STEP_OUT;
+			_RunThread(frameIP);
+			return;
+		}
+	}
+
 	// For "step out" just set a temporary breakpoint on the return address.
 	if (action == MSG_THREAD_STEP_OUT) {
 		status_t error = _InstallTemporaryBreakpoint(frame->ReturnAddress());
