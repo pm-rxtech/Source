@@ -1,0 +1,103 @@
+SubDir HAIKU_TOP src libs ghidra_decompiler ;
+
+# The decompiler of Ghidra 12.2 (Apache License 2.0), without the parts for its
+# own user interfaces. See the README file.
+
+SubDirC++Flags -w ;
+
+UseBuildFeatureHeaders zlib ;
+
+local sources =
+	action.cc
+	address.cc
+	architecture.cc
+	bitfield.cc
+	block.cc
+	blockaction.cc
+	capability.cc
+	cast.cc
+	comment.cc
+	compression.cc
+	condexe.cc
+	constseq.cc
+	context.cc
+	coreaction.cc
+	cover.cc
+	cpool.cc
+	crc32.cc
+	database.cc
+	double.cc
+	dynamic.cc
+	emulate.cc
+	emulateutil.cc
+	expression.cc
+	filemanage.cc
+	float.cc
+	flow.cc
+	fspec.cc
+	funcdata.cc
+	funcdata_block.cc
+	funcdata_op.cc
+	funcdata_varnode.cc
+	globalcontext.cc
+	grammar.cc
+	graph.cc
+	heritage.cc
+	inject_sleigh.cc
+	jumptable.cc
+	libdecomp.cc
+	loadimage.cc
+	marshal.cc
+	memstate.cc
+	merge.cc
+	modelrules.cc
+	multiprecision.cc
+	op.cc
+	opbehavior.cc
+	opcodes.cc
+	options.cc
+	override.cc
+	paramid.cc
+	pcodecompile.cc
+	pcodeinject.cc
+	pcodeparse.cc
+	pcoderaw.cc
+	prefersplit.cc
+	prettyprint.cc
+	printc.cc
+	printjava.cc
+	printlanguage.cc
+	rangeutil.cc
+	ruleaction.cc
+	semantics.cc
+	signature.cc
+	slaformat.cc
+	sleigh.cc
+	sleigh_arch.cc
+	sleighbase.cc
+	slghpatexpress.cc
+	slghpattern.cc
+	slghsymbol.cc
+	space.cc
+	stringmanage.cc
+	subflow.cc
+	transform.cc
+	translate.cc
+	type.cc
+	typeop.cc
+	unionresolve.cc
+	userop.cc
+	variable.cc
+	varmap.cc
+	varnode.cc
+	xml.cc
+;
+
+# The build system only adds the C++ headers for *.cpp files otherwise.
+GENERATE_C++ on [ FGristFiles $(sources) ] = 1 ;
+
+Includes [ FGristFiles $(sources) ] : [ BuildFeatureAttribute zlib : headers ] ;
+
+StaticLibrary libghidra_decompiler.a : $(sources) ;
+
+SubInclude HAIKU_TOP src libs ghidra_decompiler languages ;

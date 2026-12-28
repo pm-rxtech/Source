@@ -1,0 +1,14 @@
+This is the decompiler of Ghidra, a C++ library that turns machine code into C.
+
+Source:   https://github.com/NationalSecurityAgency/ghidra
+Version:  Ghidra_12.2_build
+Path:     Ghidra/Features/Decompiler/src/decompile/cpp
+License:  Apache License 2.0, see LICENSE and NOTICE
+
+Only the files needed to use it as a library, and those of the SLEIGH compiler
+(built as a host tool by src/tools/sleigh), are here. They are unchanged, except
+for filemanage.cc: dirent has no d_type here.
+
+languages/ has the descriptions of the processors, also unchanged, from
+Ghidra/Processors/<processor>/data/languages. The *.slaspec files are compiled
+to *.sla files by the build.

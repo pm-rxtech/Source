@@ -1,0 +1,35 @@
+SubDir HAIKU_TOP src tools sleigh ;
+
+# The compiler for the decompiler's processor descriptions.
+
+SubDirC++Flags -w ;
+
+SEARCH_SOURCE += [ FDirName $(HAIKU_TOP) src libs ghidra_decompiler ] ;
+
+BuildPlatformMain <build>sleigh :
+	address.cc
+	compression.cc
+	context.cc
+	filemanage.cc
+	float.cc
+	globalcontext.cc
+	marshal.cc
+	opcodes.cc
+	pcodecompile.cc
+	pcodeparse.cc
+	pcoderaw.cc
+	semantics.cc
+	slaformat.cc
+	sleigh.cc
+	sleighbase.cc
+	slgh_compile.cc
+	slghparse.cc
+	slghpatexpress.cc
+	slghpattern.cc
+	slghscan.cc
+	slghsymbol.cc
+	space.cc
+	translate.cc
+	xml.cc
+
+	: $(HOST_LIBSUPC++) $(HOST_LIBSTDC++) z ;

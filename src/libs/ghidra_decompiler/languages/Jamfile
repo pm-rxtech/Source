@@ -1,0 +1,56 @@
+SubDir HAIKU_TOP src libs ghidra_decompiler languages ;
+
+# The descriptions of the processors. The instructions are compiled, all other
+# files are used as they are.
+
+rule CompileSleigh compiled : source : includes
+{
+	# CompileSleigh <compiled> : <source> : <includes> ;
+	#
+	# Only the source's own directory is searched for the includes.
+
+	compiled = [ FGristFiles $(compiled) ] ;
+	source = [ FGristFiles $(source) ] ;
+	includes = [ FGristFiles $(includes) ] ;
+
+	SEARCH on $(source) $(includes) = $(SEARCH_SOURCE) ;
+	MakeLocateArch $(compiled) ;
+	Depends $(compiled) : <build>sleigh $(source) $(includes) ;
+	CompileSleigh1 $(compiled) : <build>sleigh $(source) ;
+	LocalClean clean : $(compiled) ;
+}
+
+actions CompileSleigh1
+{
+	$(2[1]) $(2[2]) $(1) > /dev/null
+}
+
+SEARCH_SOURCE += [ FDirName $(SUBDIR) AARCH64 ] ;
+SEARCH_SOURCE += [ FDirName $(SUBDIR) x86 ] ;
+
+CompileSleigh AARCH64.sla : AARCH64.slaspec :
+	AARCH64_base_PACoptions.sinc
+	AARCH64base.sinc
+	AARCH64instructions.sinc
+	AARCH64ldst.sinc
+	AARCH64neon.sinc
+	AARCH64sve.sinc
+;
+
+local x86Includes = [ Glob [ FDirName $(SUBDIR) x86 ] : *.sinc ] ;
+CompileSleigh x86-64.sla : x86-64.slaspec :
+	x86.slaspec
+	$(x86Includes:BS)
+;
+
+# What the debugger needs for programs of the target architecture.
+local processorFiles ;
+if $(TARGET_PACKAGING_ARCH) = arm64 {
+	processorFiles = AARCH64.cspec AARCH64.ldefs AARCH64.pspec AARCH64.sla ;
+} else if $(TARGET_PACKAGING_ARCH) = x86_64 {
+	processorFiles = x86-64-gcc.cspec x86-64.pspec x86-64.sla x86.ldefs ;
+}
+HAIKU_DEBUGGER_PROCESSOR_FILES = [ FGristFiles $(processorFiles) ] ;
+SEARCH on $(HAIKU_DEBUGGER_PROCESSOR_FILES:S=.cspec)
+	$(HAIKU_DEBUGGER_PROCESSOR_FILES:S=.ldefs)
+	$(HAIKU_DEBUGGER_PROCESSOR_FILES:S=.pspec) = $(SEARCH_SOURCE) ;
