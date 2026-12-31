@@ -18,6 +18,7 @@
 
 #include "TermView.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <termios.h>
@@ -47,10 +48,12 @@
 #include <ScrollView.h>
 #include <String.h>
 #include <StringView.h>
+#include <UnicodeChar.h>
 #include <UTF8.h>
 #include <Window.h>
 
 #include "ActiveProcessInfo.h"
+#include "BoxDrawing.h"
 #include "Colors.h"
 #include "InlineInput.h"
 #include "PrefHandler.h"
@@ -124,12 +127,11 @@ restrict_value(const Type& value, const Type& min, const Type& max)
 }
 
 
-template<typename Type>
-static inline Type
-saturated_add(Type a, Type b)
+/*!	A component of a color, lighter or darker by \a change. */
+static inline uint8
+shifted_component(uint8 value, int32 change)
 {
-	const Type max = (Type)(-1);
-	return (max - a >= b ? a + b : max);
+	return (uint8)restrict_value(value + change, (int32)0, (int32)255);
 }
 
 
@@ -1065,8 +1067,14 @@ TermView::_DrawLinePart(float x1, float y1, Attributes attr,
 	if (highlight != NULL)
 		attr.state = highlight->Highlighter()->AdjustTextAttributes(attr.state);
 
-	inView->SetFont(attr.IsBold() && !fEmulateBold && fAllowBold
-		? &fBoldFont : &fHalfFont);
+	const BFont& regularFont = attr.IsBold() && !fEmulateBold && fAllowBold
+		? fBoldFont : fHalfFont;
+	if (attr.IsItalic()) {
+		BFont italicFont(regularFont);
+		italicFont.SetShear(100);
+		inView->SetFont(&italicFont);
+	} else
+		inView->SetFont(&regularFont);
 
 	// Set pen point
 	float x2 = x1 + fFontWidth * width;
@@ -1108,6 +1116,14 @@ TermView::_DrawLinePart(float x1, float y1, Attributes attr,
 
 	if (attr.IsHidden())
 		return;
+
+	if (attr.IsFaint() && !cursor && highlight == NULL)
+		rgb_fore = mix_color(rgb_back, rgb_fore, 140);
+	if (!attr.IsUnderSet())
+		rgb_under = rgb_fore;
+	rgb_over = rgb_fore;
+
+	inView->SetPenSize(1);
 
 	// underline attribute
 	if (attr.IsUnder()) {
@@ -1171,23 +1187,65 @@ TermView::_DrawLinePart(float x1, float y1, Attributes attr,
 	// Draw character.
 	if (attr.IsBold()) {
 		if (fEmulateBold) {
-			inView->MovePenTo(x1 - 1, y1 + fFontAscent - 1);
-			inView->DrawString((char *)buf);
+			_DrawCharacters(inView, buf, x1 - 1, y1 - 1, width);
 			inView->SetDrawingMode(B_OP_BLEND);
-		} else {
-			rgb_color bright = rgb_fore;
-
-			bright.red = saturated_add<uint8>(bright.red, 64);
-			bright.green = saturated_add<uint8>(bright.green, 64);
-			bright.blue = saturated_add<uint8>(bright.blue, 64);
-
-			inView->SetHighColor(bright);
+		} else if (!fAllowBold) {
+			// Without the bold font, it stands out by its color.
+			const int32 change = rgb_back.IsDark() ? 64 : -64;
+			inView->SetHighColor(shifted_component(rgb_fore.red, change),
+				shifted_component(rgb_fore.green, change),
+				shifted_component(rgb_fore.blue, change));
 		}
 	}
 
-	inView->MovePenTo(x1, y1 + fFontAscent);
-	inView->DrawString((char *)buf);
+	_DrawCharacters(inView, buf, x1, y1, width);
 	inView->SetDrawingMode(B_OP_COPY);
+
+	if (attr.IsStrikeOut()) {
+		const float y = y1 + roundf(fFontAscent * 0.68f);
+		inView->FillRect(BRect(x1, y, x2 - 1,
+			y + std::max(1, fFontHeight / 17) - 1));
+	}
+}
+
+
+/*!	Draws the text in its cells. Letters are drawn as one string, but signs,
+	which may come from another font with another width, each in its own cell.
+*/
+void
+TermView::_DrawCharacters(BView* inView, const char* text, float x, float y,
+	int32 width)
+{
+	const char* start = text;
+	float startX = x;
+	while (*text != '\0') {
+		const char* next = text;
+		const uint32 code = BUnicodeChar::FromUTF8(&next);
+		if (next <= text)
+			break;
+		if (code < 0x2000 || width == FULL_WIDTH) {
+			text = next;
+			x += fFontWidth;
+			continue;
+		}
+
+		if (text > start) {
+			inView->DrawString(start, text - start,
+				BPoint(startX, y + fFontAscent));
+		}
+		const BRect cell(x, y, x + fFontWidth - 1, y + fFontHeight - 1);
+		if (!DrawBoxCharacter(inView, code, cell)) {
+			inView->DrawString(text, next - text,
+				BPoint(x, y + fFontAscent));
+		}
+		text = start = next;
+		x += fFontWidth;
+		startX = x;
+	}
+	if (text > start) {
+		inView->DrawString(start, text - start,
+			BPoint(startX, y + fFontAscent));
+	}
 }
 
 
@@ -1232,8 +1290,14 @@ TermView::_DrawCursor()
 		memcpy(buffer, character.bytes, bytes);
 		buffer[bytes] = '\0';
 
+		const bool active = Window()->IsActive() && IsFocus();
 		_DrawLinePart(fCursor.x * fFontWidth, (int32)rect.top, attr, buffer,
-			width, highlight, cursorVisible, this);
+			width, highlight, cursorVisible && active, this);
+		if (cursorVisible && !active) {
+			rect.right = rect.left + width * fFontWidth - 1;
+			SetHighColor(fCursorBackColor);
+			StrokeRect(rect);
+		}
 	} else {
 		if (highlight != NULL)
 			SetHighColor(highlight->Highlighter()->BackgroundColor());

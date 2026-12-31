@@ -56,6 +56,7 @@ struct FindColorSchemeByName : public UnaryPredicate<const color_scheme> {
 };
 
 extern color_scheme gCustomColorScheme;
+extern color_scheme gSystemColorScheme;
 extern BObjectList<const color_scheme, true> *gColorSchemes;
 
 const uint kANSIColorCount = 16;

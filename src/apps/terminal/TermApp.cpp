@@ -67,7 +67,7 @@ TermApp::TermApp()
 {
 	fArgs = new Arguments(0, NULL);
 
-	_InitDefaultPalette();
+	UpdateDefaultPalette();
 }
 
 
@@ -321,7 +321,7 @@ TermApp::_Usage(char *name)
 
 
 void
-TermApp::_InitDefaultPalette()
+TermApp::UpdateDefaultPalette()
 {
 	// 0 - 15 are system ANSI colors
 	const char * keys[kANSIColorCount] = {

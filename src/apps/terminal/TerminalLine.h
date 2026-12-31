@@ -43,6 +43,9 @@ struct Attributes {
 	inline bool IsUnder() const { return (state & UNDERLINE) == UNDERLINE; }
 	inline bool IsInverse() const { return (state & INVERSE) == INVERSE; }
 	inline bool IsOver() const { return (state & OVERLINE) == OVERLINE; }
+	inline bool IsFaint() const { return (state & FAINT) == FAINT; }
+	inline bool IsItalic() const { return (state & ITALIC) == ITALIC; }
+	inline bool IsStrikeOut() const { return (state & STRIKEOUT) == STRIKEOUT; }
 	inline bool IsHidden() const { return (state & HIDDEN) == HIDDEN; }
 	inline bool IsMouse() const { return (state & MOUSE) == MOUSE; }
 	inline bool IsForeSet() const { return (state & FORESET) == FORESET; }

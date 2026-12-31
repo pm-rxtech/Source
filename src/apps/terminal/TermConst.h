@@ -97,6 +97,7 @@ static const uint32 MSG_GET_TERMINAL_COLOR				= 'getc';
 
 // Preference Read/Write Keys
 static const char* const PREF_THEME_NAME = "Theme name";
+static const char* const PREF_SYSTEM_COLORS = "Use system colors";
 static const char* const PREF_HALF_FONT_FAMILY = "Half Font Family";
 static const char* const PREF_HALF_FONT_STYLE = "Half Font Style";
 static const char* const PREF_HALF_FONT_SIZE = "Half Font Size";
@@ -221,9 +222,12 @@ enum {
 #define UNDERSET		0x0020
 #define OVERLINE		0x0010
 #define HIDDEN			0x0008
+#define FAINT			0x0004
+#define ITALIC			0x0002
+#define STRIKEOUT		0x0001
 #define FORECOLOR		0xFF0000
 #define BACKCOLOR		0xFF000000
-#define CHAR_ATTRIBUTES	0xFFFF7738
+#define CHAR_ATTRIBUTES	0xFFFF773F
 
 #define FORECOLORED(x) ((x) << 16)
 #define BACKCOLORED(x) ((x) << 24)

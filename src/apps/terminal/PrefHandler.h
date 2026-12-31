@@ -80,6 +80,8 @@ class PrefHandler {
 	private:
 		void		_ConfirmFont(const BFont *fallbackFont);
 		status_t    _LoadFromDefault(const pref_defaults* defaults = NULL);
+		void		_LoadSettings(const char* path);
+		void		_KeepSystemColors();
 		status_t    _LoadFromTextFile(const char * path);
 	static bool _LoadThemesFromDirectory(const BString &directory);
 

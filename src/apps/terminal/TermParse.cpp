@@ -53,7 +53,7 @@ extern int gEscIgnoreTable[];		/* ESC ignore table */
 extern const char* gLineDrawCharacterSet[]; /* may be used for G0, G1, G2, G3 */
 
 #define DEFAULT -1
-#define NPARAM 10		// Max parameters
+#define NPARAM 32		// Max parameters
 
 
 //! Get char from pty reader buffer.
@@ -368,6 +368,27 @@ TermParse::_GuessGroundTable(int encoding)
 }
 
 
+/*!	Finds the color after 38, 48 or 58 in the parameters of SGR.
+	\return the number of parameters that belong to it: 2 for an indexed color,
+		4 for a direct one, 5 for one with a color space ("38:2::r:g:b"), or 0
+		if there is no color.
+*/
+/*static*/ int
+TermParse::_ParseColor(const int* param, const bool* isSubParam, int count)
+{
+	if (count >= 2 && param[0] == 5)
+		return 2;
+	if (count < 4 || param[0] != 2)
+		return 0;
+
+	for (int i = 0; i < 5; i++) {
+		if (i == count || !isSubParam[i])
+			return 4;
+	}
+	return 5;
+}
+
+
 int32
 TermParse::EscParse()
 {
@@ -380,9 +401,13 @@ TermParse::EscParse()
 	int currentEncoding = -1;
 
 	int param[NPARAM];
+	bool isSubParam[NPARAM];
+		// whether a parameter belongs to the one before it (":", not ";")
 	int nparam = 1;
-	for (int i = 0; i < NPARAM; i++)
+	for (int i = 0; i < NPARAM; i++) {
 		param[i] = DEFAULT;
+		isSubParam[i] = false;
+	}
 
 	int row = 0;
 	int column = 0;
@@ -644,8 +669,10 @@ TermParse::EscParse()
 
 				case CASE_ESC_SEMI:		// ESC ;
 					/* semicolon in csi or dec mode */
-					if (nparam < NPARAM)
+					if (nparam < NPARAM) {
+						isSubParam[nparam] = c == ':';
 						param[nparam++] = DEFAULT;
+					}
 					break;
 
 				case CASE_CSI_SP: // ESC [N q
@@ -817,8 +844,16 @@ TermParse::EscParse()
 								attributes |= BOLD;
 								break;
 
+							case 2: /* Faint     */
+								attributes |= FAINT;
+								break;
+
+							case 3: /* Italic     */
+								attributes |= ITALIC;
+								break;
+
 							case 4:	/* Underline	*/
-								if ((row + 1) < nparam) {
+								if ((row + 1) < nparam && isSubParam[row + 1]) {
 									row++;
 									switch (param[row]) {
 										case 0:
@@ -840,7 +875,7 @@ TermParse::EscParse()
 											attributes.SetUnder(DASHED_UNDERLINE);
 											break;
 										default:
-											row = nparam; // force exit of the parsing
+											attributes.SetUnder(SINGLE_UNDERLINE);
 											break;
 									}
 								} else
@@ -858,12 +893,20 @@ TermParse::EscParse()
 								attributes |= HIDDEN;
 								break;
 
+							case 9:	/* Strikeout	*/
+								attributes |= STRIKEOUT;
+								break;
+
 							case 21:	/* Double Underline	*/
 								attributes.SetUnder(DOUBLE_UNDERLINE);
 								break;
 
-							case 22:	/* Not Bold	*/
-								attributes &= ~BOLD;
+							case 22:	/* Not Bold, not Faint	*/
+								attributes &= ~(BOLD | FAINT);
+								break;
+
+							case 23:	/* Not Italic	*/
+								attributes &= ~ITALIC;
 								break;
 
 							case 24:	/* Not Underline	*/
@@ -879,6 +922,10 @@ TermParse::EscParse()
 
 							case 28:	/* Not Hidden	*/
 								attributes &= ~HIDDEN;
+								break;
+
+							case 29:	/* Not Strikeout	*/
+								attributes &= ~STRIKEOUT;
 								break;
 
 							case 53:	/* Overline	*/
@@ -903,15 +950,19 @@ TermParse::EscParse()
 
 							case 38:
 							{
-								if (nparam >= 3 && param[row+1] == 5) {
-									attributes.SetIndexedForeground(param[row+2]);
-									row += 2;
-								} else if (nparam >= 5 && param[row+1] == 2) {
-									attributes.SetDirectForeground(param[row+2], param[row+3], param[row+4]);
-									row += 4;
+								int used = _ParseColor(param + row + 1,
+									isSubParam + row + 1, nparam - row - 1);
+								if (used == 2)
+									attributes.SetIndexedForeground(param[row + 2]);
+								else if (used >= 4) {
+									attributes.SetDirectForeground(param[row + used - 2],
+										param[row + used - 1], param[row + used]);
 								} else {
-									row = nparam; // force exit of the parsing
+									// force exit of the parsing
+									row = nparam;
+									break;
 								}
+								row += used;
 
 								break;
 							}
@@ -934,15 +985,19 @@ TermParse::EscParse()
 
 							case 48:
 							{
-								if (nparam >= 3 && param[row+1] == 5) {
-									attributes.SetIndexedBackground(param[row+2]);
-									row += 2;
-								} else if (nparam >= 5 && param[row+1] == 2) {
-									attributes.SetDirectBackground(param[row+2], param[row+3], param[row+4]);
-									row += 4;
+								int used = _ParseColor(param + row + 1,
+									isSubParam + row + 1, nparam - row - 1);
+								if (used == 2)
+									attributes.SetIndexedBackground(param[row + 2]);
+								else if (used >= 4) {
+									attributes.SetDirectBackground(param[row + used - 2],
+										param[row + used - 1], param[row + used]);
 								} else {
-									row = nparam; // force exit of the parsing
+									// force exit of the parsing
+									row = nparam;
+									break;
 								}
+								row += used;
 
 								break;
 							}
@@ -953,15 +1008,19 @@ TermParse::EscParse()
 
 							case 58:
 							{
-								if (nparam >= 3 && param[row+1] == 5) {
-									attributes.SetIndexedUnderline(param[row+2]);
-									row += 2;
-								} else if (nparam >= 5 && param[row+1] == 2) {
-									attributes.SetDirectUnderline(param[row+2], param[row+3], param[row+4]);
-									row += 4;
+								int used = _ParseColor(param + row + 1,
+									isSubParam + row + 1, nparam - row - 1);
+								if (used == 2)
+									attributes.SetIndexedUnderline(param[row + 2]);
+								else if (used >= 4) {
+									attributes.SetDirectUnderline(param[row + used - 2],
+										param[row + used - 1], param[row + used]);
 								} else {
-									row = nparam; // force exit of the parsing
+									// force exit of the parsing
+									row = nparam;
+									break;
 								}
+								row += used;
 
 								break;
 							}

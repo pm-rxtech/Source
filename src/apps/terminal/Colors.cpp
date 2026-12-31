@@ -28,6 +28,11 @@ struct color_scheme gCustomColorScheme = {
 };
 
 
+struct color_scheme gSystemColorScheme = {
+	B_TRANSLATE("System (light or dark)")
+};
+
+
 BObjectList<const color_scheme, true>* gColorSchemes = NULL;
 
 

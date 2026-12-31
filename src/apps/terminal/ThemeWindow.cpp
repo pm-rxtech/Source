@@ -132,8 +132,10 @@ ThemeWindow::_SaveRequested(BMessage *msg)
 	char buffer[512];
 
 	for (const char** table = ThemeView::kColorTable; *table != NULL; ++table) {
-		int len = snprintf(buffer, sizeof(buffer), "\"%s\" , \"%s\"\n",
-			*table, prefHandler->getString(*table));
+		const rgb_color color = prefHandler->getRGB(*table);
+		int len = snprintf(buffer, sizeof(buffer),
+			"\"%s\" , \"%d, %d, %d\"\n", *table, color.red, color.green,
+			color.blue);
 		file.Write(buffer, len);
 	}
 

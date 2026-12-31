@@ -17,6 +17,8 @@
 
 #include "TermWindow.h"
 
+#include <algorithm>
+#include <math.h>
 #include <new>
 #include <stdio.h>
 #include <stdlib.h>
@@ -66,6 +68,7 @@
 #include "PrefHandler.h"
 #include "SetTitleDialog.h"
 #include "ShellParameters.h"
+#include "TermApp.h"
 #include "TermConst.h"
 #include "TermScrollView.h"
 #include "ThemeWindow.h"
@@ -73,7 +76,13 @@
 #include "TitlePlaceholderMapper.h"
 
 
-const static int32 kTermViewOffset = 3;
+/*!	The space around the text, in proportion to the system's font. */
+static int32
+term_view_offset()
+{
+	return std::max((int32)4, (int32)roundf(be_plain_font->Size() / 2));
+}
+
 
 const static int32 kMinimumFontSize = 8;
 const static int32 kMaximumFontSize = 36;
@@ -111,9 +120,10 @@ public:
 		BView(BRect(), "term view container", B_FOLLOW_ALL, 0),
 		fTermView(termView)
 	{
-		termView->MoveTo(kTermViewOffset, kTermViewOffset);
+		const int32 offset = term_view_offset();
+		termView->MoveTo(offset, offset);
 		BRect frame(termView->Frame());
-		ResizeTo(frame.right + kTermViewOffset, frame.bottom + kTermViewOffset);
+		ResizeTo(frame.right + offset, frame.bottom + offset);
 		AddChild(termView);
 	}
 
@@ -123,8 +133,8 @@ public:
 	{
 		float width, height;
 		fTermView->GetPreferredSize(&width, &height);
-		*_width = width + 2 * kTermViewOffset;
-		*_height = height + 2 * kTermViewOffset;
+		*_width = width + 2 * term_view_offset();
+		*_height = height + 2 * term_view_offset();
 	}
 
 private:
@@ -714,6 +724,12 @@ TermWindow::MessageReceived(BMessage *message)
 		_SetTermColors();
 
 	switch (message->what) {
+		case B_COLORS_UPDATED:
+			BWindow::MessageReceived(message);
+			if (PrefHandler::Default()->getBool(PREF_SYSTEM_COLORS))
+				_SetTermColors();
+			break;
+
 		case B_KEY_MAP_LOADED:
 			_UpdateKeymap();
 			break;
@@ -1225,6 +1241,8 @@ TermWindow::WindowActivated(bool activated)
 void
 TermWindow::_SetTermColors()
 {
+	TermApp::UpdateDefaultPalette();
+
 	for (int32 index = fTabView->CountTabs() - 1; index >= 0; index--) {
 		TermViewContainerView* container = _TermViewContainerViewAt(index);
 		_SetTermColors(container);
@@ -1251,7 +1269,7 @@ TermWindow::_SetTermColors(TermViewContainerView* containerView)
 	termView->SetSelectColor(handler->getRGB(PREF_SELECT_FORE_COLOR),
 		handler->getRGB(PREF_SELECT_BACK_COLOR));
 
-	// taken from TermApp::_InitDefaultPalette()
+	// taken from TermApp::UpdateDefaultPalette()
 	const char * keys[kANSIColorCount] = {
 		PREF_ANSI_BLACK_COLOR,
 		PREF_ANSI_RED_COLOR,
@@ -1363,6 +1381,16 @@ TermWindow::_AddTab(const Arguments* args, const BString& currentDirectory)
 			PrefHandler::Default()->getInt32(PREF_HISTORY_SIZE));
 		view->SetListener(this);
 
+		// The view must have the right size from the start: with that for the
+		// default font, the terminal would have too few rows for a moment, and
+		// what the shell prints meanwhile would scroll out of the screen.
+		BFont font;
+		_GetPreferredFont(font);
+		view->SetTermFont(&font);
+		float viewWidth, viewHeight;
+		view->GetPreferredSize(&viewWidth, &viewHeight);
+		view->ResizeTo(viewWidth, viewHeight);
+
 		bool firstSession = fSessions.IsEmpty();
 
 		TermViewContainerView* containerView = new TermViewContainerView(view);
@@ -1378,10 +1406,6 @@ TermWindow::_AddTab(const Arguments* args, const BString& currentDirectory)
 		Session* session = new Session(_NewSessionID(), _NewSessionIndex(),
 			containerView);
 		fSessions.AddItem(session);
-
-		BFont font;
-		_GetPreferredFont(font);
-		view->SetTermFont(&font);
 
 		float width, height;
 		view->GetFontSize(&width, &height);
@@ -1401,7 +1425,6 @@ TermWindow::_AddTab(const Arguments* args, const BString& currentDirectory)
 
 		// If it's the first time we're called, setup the window
 		if (firstSession) {
-			float viewWidth, viewHeight;
 			containerView->GetPreferredSize(&viewWidth, &viewHeight);
 
 			// Resize Window

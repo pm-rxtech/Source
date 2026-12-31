@@ -10,6 +10,7 @@ Application Terminal :
 	AppearPrefView.cpp
 	Arguments.cpp
 	BasicTerminalBuffer.cpp
+	BoxDrawing.cpp
 	Colors.cpp
 	FindWindow.cpp
 	Globals.cpp

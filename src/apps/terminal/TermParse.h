@@ -73,6 +73,8 @@ private:
 	void _DecPrivateModeSet(int value);
 	void _DecPrivateModeReset(int value);
 	void _DecPrivateModeRequest(int value);
+	static int _ParseColor(const int* param, const bool* isSubParam,
+		int count);
 	void _DecSoftTerminalReset();
 	int* _GuessGroundTable(int encoding);
 	void _ProcessOperatingSystemControls(uchar* params);

@@ -208,6 +208,8 @@ private:
 			void				_Activate();
 			void				_Deactivate();
 
+			void				_DrawCharacters(BView* inView, const char* text,
+									float x, float y, int32 width);
 			void				_DrawLinePart(float x1, float y1, Attributes attr,
 									char* buffer, int32 width,
 									Highlight* highlight, bool cursor,

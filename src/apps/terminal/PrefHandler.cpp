@@ -28,6 +28,7 @@
 #include <File.h>
 #include <Font.h>
 #include <GraphicsDefs.h>
+#include <InterfaceDefs.h>
 #include <Locale.h>
 #include <Message.h>
 #include <NodeInfo.h>
@@ -52,6 +53,7 @@ static const pref_defaults kTermDefaults[] = {
 //	of the current system fixed font if they are not
 //	available in the settings file
 
+	{ PREF_SYSTEM_COLORS,		PREF_TRUE },
 	{ PREF_TEXT_FORE_COLOR,		"  0,   0,   0" },
 	{ PREF_TEXT_BACK_COLOR,		"255, 255, 255" },
 	{ PREF_CURSOR_FORE_COLOR,	"255, 255, 255" },
@@ -90,6 +92,7 @@ static const pref_defaults kTermDefaults[] = {
 	{ PREF_TAB_TITLE,			"%1d: %p%e" },
 	{ PREF_WINDOW_TITLE,		"%T% i: %t" },
 	{ PREF_BLINK_CURSOR,		PREF_TRUE },
+	{ PREF_ALLOW_BOLD,			PREF_TRUE },
 	{ PREF_USE_OPTION_AS_META,	PREF_FALSE },
 	{ PREF_WARN_ON_EXIT,		PREF_TRUE },
 	{ PREF_CURSOR_STYLE,		PREF_BLOCK_CURSOR },
@@ -99,7 +102,92 @@ static const pref_defaults kTermDefaults[] = {
 };
 
 
+// The colors for the system's light and dark appearance. All that are meant for
+// text have a contrast of about 4.5:1 or more with the background, except for
+// white in the light one.
+static const struct system_color {
+	const char*	key;
+	rgb_color	light;
+	rgb_color	dark;
+} kSystemColors[] = {
+	{ PREF_SELECT_BACK_COLOR, { 180, 213, 254, 255 }, { 55, 90, 140, 255 } },
+	{ PREF_ANSI_BLACK_COLOR, { 36, 41, 47, 255 },
+		{ 70, 76, 84, 255 } },
+	{ PREF_ANSI_RED_COLOR, { 190, 32, 38, 255 },
+		{ 255, 105, 97, 255 } },
+	{ PREF_ANSI_GREEN_COLOR, { 28, 120, 50, 255 },
+		{ 95, 200, 110, 255 } },
+	{ PREF_ANSI_YELLOW_COLOR, { 138, 94, 0, 255 },
+		{ 230, 185, 80, 255 } },
+	{ PREF_ANSI_BLUE_COLOR, { 10, 90, 200, 255 },
+		{ 105, 170, 255, 255 } },
+	{ PREF_ANSI_MAGENTA_COLOR, { 130, 60, 180, 255 },
+		{ 205, 140, 255, 255 } },
+	{ PREF_ANSI_CYAN_COLOR, { 10, 115, 130, 255 },
+		{ 90, 205, 215, 255 } },
+	{ PREF_ANSI_WHITE_COLOR, { 140, 146, 154, 255 },
+		{ 205, 210, 216, 255 } },
+	{ PREF_ANSI_BLACK_HCOLOR, { 106, 114, 124, 255 },
+		{ 130, 138, 148, 255 } },
+	{ PREF_ANSI_RED_HCOLOR, { 214, 51, 60, 255 },
+		{ 255, 145, 138, 255 } },
+	{ PREF_ANSI_GREEN_HCOLOR, { 36, 145, 65, 255 },
+		{ 130, 225, 145, 255 } },
+	{ PREF_ANSI_YELLOW_HCOLOR, { 165, 112, 0, 255 },
+		{ 250, 210, 120, 255 } },
+	{ PREF_ANSI_BLUE_HCOLOR, { 40, 120, 235, 255 },
+		{ 150, 198, 255, 255 } },
+	{ PREF_ANSI_MAGENTA_HCOLOR, { 160, 85, 215, 255 },
+		{ 225, 175, 255, 255 } },
+	{ PREF_ANSI_CYAN_HCOLOR, { 20, 140, 160, 255 },
+		{ 135, 228, 235, 255 } },
+	{ PREF_ANSI_WHITE_HCOLOR, { 190, 196, 204, 255 },
+		{ 255, 255, 255, 255 } },
+};
+
+
 PrefHandler *PrefHandler::sPrefHandler = NULL;
+
+
+static bool
+is_text_color(const char* key)
+{
+	return strcmp(key, PREF_TEXT_FORE_COLOR) == 0
+		|| strcmp(key, PREF_CURSOR_BACK_COLOR) == 0
+		|| strcmp(key, PREF_SELECT_FORE_COLOR) == 0;
+}
+
+
+static bool
+is_back_color(const char* key)
+{
+	return strcmp(key, PREF_TEXT_BACK_COLOR) == 0
+		|| strcmp(key, PREF_CURSOR_FORE_COLOR) == 0;
+}
+
+
+/*!	\return whether \a key is one of the colors that follow the system. */
+static bool
+get_system_color(const char* key, rgb_color& _color)
+{
+	const rgb_color back = ui_color(B_DOCUMENT_BACKGROUND_COLOR);
+	if (is_text_color(key)) {
+		_color = ui_color(B_DOCUMENT_TEXT_COLOR);
+		return true;
+	}
+	if (is_back_color(key)) {
+		_color = back;
+		return true;
+	}
+	for (size_t i = 0; i < B_COUNT_OF(kSystemColors); i++) {
+		if (strcmp(key, kSystemColors[i].key) == 0) {
+			_color = back.IsDark() ? kSystemColors[i].dark
+				: kSystemColors[i].light;
+			return true;
+		}
+	}
+	return false;
+}
 
 
 PrefHandler::PrefHandler(bool loadSettings)
@@ -111,7 +199,7 @@ PrefHandler::PrefHandler(bool loadSettings)
 	if (loadSettings) {
 		BPath path;
 		GetDefaultPath(path);
-		OpenText(path.Path());
+		_LoadSettings(path.Path());
 
 		// Add the builtin schemes
 		if (gColorSchemes == NULL) {
@@ -205,6 +293,44 @@ PrefHandler::GetDefaultPath(BPath& path)
 		return status;
 
 	return path.Append("Default");
+}
+
+
+/*!	Settings from before there were system colors keep their own ones, if those
+	have been changed.
+*/
+void
+PrefHandler::_LoadSettings(const char* path)
+{
+	setString(PREF_SYSTEM_COLORS, "");
+	OpenText(path);
+	if (getString(PREF_SYSTEM_COLORS)[0] != '\0')
+		return;
+
+	PrefHandler defaults(false);
+	defaults.setBool(PREF_SYSTEM_COLORS, false);
+	bool changed = false;
+	rgb_color color;
+	for (int32 i = 0; !changed && kTermDefaults[i].key != NULL; i++) {
+		const char* key = kTermDefaults[i].key;
+		if (get_system_color(key, color)) {
+			changed = getRGB(key) != defaults.getRGB(key);
+		}
+	}
+	setBool(PREF_SYSTEM_COLORS, !changed);
+}
+
+
+/*!	Makes the system's current colors the user's own, to change some of them. */
+void
+PrefHandler::_KeepSystemColors()
+{
+	setBool(PREF_SYSTEM_COLORS, false);
+	for (int32 i = 0; kTermDefaults[i].key != NULL; i++) {
+		rgb_color color;
+		if (get_system_color(kTermDefaults[i].key, color))
+			setRGB(kTermDefaults[i].key, color);
+	}
 }
 
 
@@ -387,6 +513,9 @@ PrefHandler::getRGB(const char *key)
 	rgb_color col;
 	int r, g, b;
 
+	if (getBool(PREF_SYSTEM_COLORS) && get_system_color(key, col))
+		return col;
+
 	if (const char *s = fContainer.FindString(key)) {
 		sscanf(s, "%d, %d, %d", &r, &g, &b);
 	} else {
@@ -453,6 +582,13 @@ PrefHandler::setString(const char *key, const char *data)
 void
 PrefHandler::setRGB(const char *key, const rgb_color data)
 {
+	if (getBool(PREF_SYSTEM_COLORS)) {
+		rgb_color color;
+		if (get_system_color(key, color) && color == data)
+			return;
+		_KeepSystemColors();
+	}
+
 	char buffer[32];
 	snprintf(buffer, sizeof(buffer), "%d, %d, %d", data.red, data.green, data.blue);
 	setString(key, buffer);
@@ -562,6 +698,7 @@ PrefHandler::_LoadThemesFromDirectory(const BString &directory)
 			continue;
 
 		PrefHandler *themeHandler = new PrefHandler(false);
+		themeHandler->setBool(PREF_SYSTEM_COLORS, false);
 		ObjectDeleter<PrefHandler> themeHandlerDeleter(themeHandler);
 		themeHandler->_LoadFromTextFile(path.Path());
 

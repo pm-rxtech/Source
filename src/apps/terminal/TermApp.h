@@ -33,6 +33,7 @@ public:
 								TermApp();
 	virtual						~TermApp();
 
+	static void					UpdateDefaultPalette();
 	static const rgb_color*		DefaultPalette()
 									{ return fDefaultPalette; }
 protected:
@@ -51,7 +52,6 @@ private:
 			status_t			_ChildCleanupThread();
 
 			void				_Usage(char *name);
-			void				_InitDefaultPalette();
 private:
 			thread_id			fChildCleanupThread;
 			bool				fTerminating;

@@ -346,6 +346,12 @@ ThemeView::MessageReceived(BMessage* message)
 			break;
 		}
 
+		case B_COLORS_UPDATED:
+			BView::MessageReceived(message);
+			if (PrefHandler::Default()->getBool(PREF_SYSTEM_COLORS))
+				SetDefaults();
+			return;
+
 		case MSG_THEME_MODIFIED:
 			_SetCurrentColorScheme();
 			BView::MessageReceived(message);
@@ -388,6 +394,7 @@ ThemeView::SetDefaults()
 	}
 
 	_UpdateStyle();
+	_SetCurrentColorScheme();
 
 	BMessage message(MSG_COLOR_SCHEME_CHANGED);
 	fTerminalMessenger.SendMessage(&message);
@@ -397,8 +404,6 @@ ThemeView::SetDefaults()
 void
 ThemeView::Revert()
 {
-	_SetCurrentColorScheme();
-
 	SetDefaults();
 }
 
@@ -407,6 +412,12 @@ void
 ThemeView::_ChangeColorScheme(color_scheme* scheme)
 {
 	PrefHandler* pref = PrefHandler::Default();
+
+	if (scheme == &gSystemColorScheme) {
+		pref->setBool(PREF_SYSTEM_COLORS, true);
+		SetDefaults();
+		return;
+	}
 
 	pref->setRGB(PREF_TEXT_FORE_COLOR, scheme->text_fore_color);
 	pref->setRGB(PREF_TEXT_BACK_COLOR, scheme->text_back_color);
@@ -456,9 +467,11 @@ ThemeView::_SetCurrentColorScheme()
 	pref->LoadColorScheme(&gCustomColorScheme);
 
 	const char* currentSchemeName = NULL;
+	if (pref->getBool(PREF_SYSTEM_COLORS))
+		currentSchemeName = gSystemColorScheme.name;
 
 	int32 i = 0;
-	while (i < gColorSchemes->CountItems()) {
+	while (currentSchemeName == NULL && i < gColorSchemes->CountItems()) {
 		const color_scheme *item = gColorSchemes->ItemAt(i);
 		i++;
 
@@ -504,6 +517,7 @@ ThemeView::_MakeColorSchemeMenu()
 
 	const color_scheme* defaultItem = gColorSchemes->FindIf(comparator);
 
+	_MakeColorSchemeMenuItem(&gSystemColorScheme);
 	_MakeColorSchemeMenuItem(defaultItem);
 
 	int32 index = 0;
