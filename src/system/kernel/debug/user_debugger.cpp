@@ -1888,6 +1888,14 @@ debug_nub_thread(void *)
 	TRACE(("debug_nub_thread() thread: %" B_PRId32 ", team %" B_PRId32 ", nub "
 		"port: %" B_PRId32 "\n", nubThread->id, nubThread->team->id, port));
 
+	// Only let kill signals interrupt us. We never return to userland, where
+	// signals are handled, so any other one would stay pending, starting with
+	// the one resume_thread() has sent us. Then no interruptible wait would
+	// work, like the one for the modified page quota when writing a core file.
+	InterruptsSpinLocker signalLocker(nubThread->team->signal_lock);
+	nubThread->sig_block_mask = ~KILL_SIGNALS;
+	signalLocker.Unlock();
+
 	// notify all threads that a debugger has been installed
 	broadcast_debugged_thread_message(nubThread,
 		B_DEBUGGED_THREAD_DEBUGGER_CHANGED, NULL, 0);
